@@ -2885,14 +2885,16 @@
 
       var _bringupPollTimer = null;
       var _bringupPollTries = 0;
+      var _navDelayTimer = null;   /* 8-second countdown before nav starts */
 
       function _pollBringupStatus() {
         _bringupPollTries++;
-        if (_bringupPollTries > 30) {
+        /* Allow up to 60 seconds for bringup to register as running */
+        if (_bringupPollTries > 60) {
           _amrStarting = false;
           _setAMRCard(false, '');
           updateUIStates();
-          showToast('⚠ Robot bringup timed out', 'error');
+          showToast('⚠ Robot bringup timed out — check hardware connections', 'error');
           _stopAMR();
           return;
         }
@@ -2901,11 +2903,26 @@
           .then(function (r) { return r.json(); })
           .then(function (d) {
             if (!_amrStarting) return;
-            if (d.running && d.active) {
-              _setAMRCard(false, '⏳ Bringup started... finding latest map');
-              showToast('🤖 Robot bringup started — loading map...', 'success');
-              _autoLoadAndLocalize();
+            /* Only check d.running — d.active (odom topic) may appear later
+               and is NOT required to confirm bringup has started. */
+            if (d.running) {
+              /* ── 8-second delay before starting navigation ── */
+              showToast('🤖 Robot bringup started — navigation starts in 8 s...', 'success');
+              var _countdown = 8;
+              function _tick() {
+                if (!_amrStarting) return;
+                if (_countdown <= 0) {
+                  _setAMRCard(false, '⏳ Bringup ready — finding latest map...');
+                  _autoLoadAndLocalize();
+                  return;
+                }
+                _setAMRCard(false, '⏳ Bringup started — navigation in ' + _countdown + 's (teleop disabled)...');
+                _countdown--;
+                _navDelayTimer = setTimeout(_tick, 1000);
+              }
+              _tick();
             } else {
+              _setAMRCard(false, '⏳ Starting robot bringup... (' + _bringupPollTries + 's)');
               _bringupPollTimer = setTimeout(_pollBringupStatus, 1000);
             }
           })
@@ -2920,11 +2937,12 @@
 
       function _pollNavigationStatus(mapYaml) {
         _navPollTries++;
-        if (_navPollTries > 30) {
+        /* Allow up to 90 seconds for Nav2/AMCL to fully initialise */
+        if (_navPollTries > 60) {
           _amrStarting = false;
           _setAMRCard(false, '');
           updateUIStates();
-          showToast('⚠ Navigation failed to initialize', 'error');
+          showToast('⚠ Navigation failed to initialise — try restarting AMR', 'error');
           _stopAMR();
           return;
         }
@@ -2940,6 +2958,7 @@
               updateUIStates();
               showToast('✅ AMR started — navigation active with ' + mapYaml, 'success');
             } else {
+              _setAMRCard(false, '⏳ Waiting for Nav2/AMCL... (' + _navPollTries + ')');
               _navPollTimer = setTimeout(function () { _pollNavigationStatus(mapYaml); }, 1500);
             }
           })
@@ -3062,7 +3081,8 @@
 
       function _stopAMR() {
         if (_bringupPollTimer) { clearTimeout(_bringupPollTimer); _bringupPollTimer = null; }
-        if (_navPollTimer) { clearTimeout(_navPollTimer); _navPollTimer = null; }
+        if (_navPollTimer)     { clearTimeout(_navPollTimer);     _navPollTimer     = null; }
+        if (_navDelayTimer)    { clearTimeout(_navDelayTimer);    _navDelayTimer    = null; }
         _amrStarting = false;
 
         /* Stop mission if running */
@@ -3294,6 +3314,7 @@
         var chargeCard = document.getElementById('charge-card');
         var btnDock = document.getElementById('btn-dock');
         var btnStartRobot = document.getElementById('btn-start-robot');
+        var rcCard = document.getElementById('home-rc-card');
 
         // 1. AMR Card state
         if (amrCard) {
@@ -3351,6 +3372,21 @@
             btnStartRobot.disabled = true;
           } else {
             btnStartRobot.disabled = false;
+          }
+        }
+
+        // 4. Manual Teleop (RC card) — blurred and disabled during AMR startup sequence
+        if (rcCard) {
+          if (_amrStarting) {
+            rcCard.style.pointerEvents = 'none';
+            rcCard.style.filter       = 'blur(3px)';
+            rcCard.style.opacity      = '0.4';
+            rcCard.title = 'Teleop disabled — waiting for robot bringup + navigation to initialize';
+          } else {
+            rcCard.style.pointerEvents = '';
+            rcCard.style.filter       = '';
+            rcCard.style.opacity      = '';
+            rcCard.title = '';
           }
         }
       }
