@@ -114,7 +114,7 @@
     }
 
     body.theme-light .tab-btn.active {
-      background: rgba(2, 132, 199, 0.12);
+      background: none;
       color: #0284c7;
       border-bottom-color: #0284c7;
     }
@@ -247,30 +247,32 @@
     .tab-btn {
       padding: 9px 22px;
       background: none;
-      border: 1px solid transparent;
+      border-top: 2px solid transparent;
+      border-bottom: 2px solid transparent;
+      border-left: none;
+      border-right: none;
       color: var(--muted);
       font-family: var(--font-body);
       font-size: 14px;
       font-weight: 600;
       cursor: pointer;
-      border-radius: 6px;
       letter-spacing: 1px;
       text-transform: uppercase;
       transition: all 0.2s;
       flex-shrink: 0;
       white-space: nowrap;
+      outline: none;
     }
 
     .tab-btn:hover {
       color: var(--text);
-      border-color: var(--border);
     }
 
     .tab-btn.active {
       color: var(--accent);
-      border-color: var(--accent);
-      background: rgba(14, 165, 233, 0.08);
-      box-shadow: 0 0 12px rgba(14, 165, 233, 0.15);
+      border-bottom-color: var(--accent);
+      background: none;
+      box-shadow: none;
     }
 
     .topbar-status {
@@ -1633,6 +1635,97 @@
       color: #fff;
       box-shadow: 0 0 12px rgba(239, 68, 68, 0.4);
     }
+
+    /* ── LOADING OVERLAY ── */
+    #loading-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 13, 26, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999999;
+      transition: opacity 0.3s ease, visibility 0.3s ease;
+      opacity: 0;
+      visibility: hidden;
+    }
+    #loading-overlay.active {
+      opacity: 1;
+      visibility: visible;
+    }
+    .loading-spinner-container {
+      position: relative;
+      width: 80px;
+      height: 80px;
+      margin-bottom: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .loading-spinner-outer {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      border: 4px dashed rgba(14, 165, 233, 0.25);
+      border-radius: 50%;
+      animation: spin-clockwise 8s linear infinite;
+    }
+    .loading-spinner-inner {
+      position: absolute;
+      width: 70%;
+      height: 70%;
+      border: 4px solid transparent;
+      border-top-color: var(--accent);
+      border-bottom-color: var(--accent);
+      border-radius: 50%;
+      animation: spin-counter-clockwise 1.2s cubic-bezier(0.68, -0.55, 0.265, 1.55) infinite;
+    }
+    .loading-spinner-center {
+      position: absolute;
+      width: 30%;
+      height: 30%;
+      background: var(--accent);
+      border-radius: 50%;
+      box-shadow: 0 0 15px var(--accent);
+      animation: pulse-glow 1.5s ease-in-out infinite alternate;
+    }
+    #loading-overlay-text {
+      font-family: var(--font-head);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      text-align: center;
+      max-width: 80%;
+      text-shadow: 0 0 10px rgba(14, 165, 233, 0.4);
+      margin-top: 8px;
+    }
+    #loading-overlay-subtext {
+      font-family: var(--font-body);
+      font-size: 12px;
+      color: var(--muted);
+      letter-spacing: 1px;
+      margin-top: 12px;
+      text-align: center;
+      max-width: 75%;
+    }
+
+    @keyframes spin-clockwise {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @keyframes spin-counter-clockwise {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(-360deg); }
+    }
+    @keyframes pulse-glow {
+      from { transform: scale(0.9); opacity: 0.7; box-shadow: 0 0 8px var(--accent); }
+      to { transform: scale(1.1); opacity: 1; box-shadow: 0 0 20px var(--accent); }
+    }
   </style>
 </head>
 
@@ -1655,14 +1748,15 @@
           style="height:38px;width:auto;object-fit:contain;" alt="C4i4 Lab">
       </div>
       <div class="topbar-sep"></div>
-      <div style="flex:1;"></div>
-      <!-- Hidden tab buttons for switchView compatibility -->
-      <div style="display:none;">
-        <button class="tab-btn active" id="tab-home"></button>
-        <button class="tab-btn" id="tab-mapping"></button>
-        <button class="tab-btn" id="tab-localization"></button>
-        <button class="tab-btn" id="tab-custom"></button>
-        <button class="tab-btn" id="tab-delivery"></button>
+      <!-- Hidden topbar tabs for switchView compatibility -->
+      <div class="topbar-tabs" style="display:none;">
+        <button class="tab-btn active" id="tab-home" onclick="switchView('home')">🏠 Home</button>
+        <button class="tab-btn" id="tab-mapping" onclick="switchView('mapping')">🗺 Mapping</button>
+        <button class="tab-btn" id="tab-custom" onclick="switchView('custom')">💻 Applications</button>
+        <button class="tab-btn" id="tab-delivery" onclick="switchView('delivery')">📦 Delivery</button>
+        <!-- Localization and programs tabs are hidden from main ribbon, opened via actions/settings -->
+        <button class="tab-btn" id="tab-programs" style="display:none;" onclick="switchView('programs')">📜 Programs</button>
+        <button class="tab-btn" id="tab-localization" style="display:none;" onclick="switchView('localization')">📍 Localization</button>
       </div>
       <div class="topbar-status">
         <!-- Battery % -->
@@ -1823,49 +1917,44 @@
               </div>
             </div>
 
-             <!-- RIGHT CONTROL COLUMN: DPAD REMOTE CONTROL -->
-             <div id="home-rc-card" style="
+             <!-- RIGHT CONTROL COLUMN: MANUAL OVERRIDE -->
+             <div id="manual-override-card" onclick="openManualOverride()" style="
                background: var(--panel);
                border: 1px solid var(--border);
                border-radius: 16px;
-               padding: 20px 24px;
+               padding: 24px;
                display: flex;
                flex-direction: column;
                align-items: center;
-               gap: 12px;
+               justify-content: center;
+               gap: 16px;
                box-shadow: 0 8px 24px rgba(0,0,0,0.2);
                flex: 1;
                min-width: 280px;
                max-width: 340px;
-               justify-content: center;
+               cursor: pointer;
+               transition: all 0.2s ease;
+               position: relative;
+               overflow: hidden;
              ">
-              <div style="font-family: var(--font-head); font-size: 11px; letter-spacing: 2px; color: var(--accent);">REMOTE CONTROL</div>
-              
-              <div style="text-align: center;">
-                <div class="dpad">
-                  <div></div>
-                  <button class="dpad-btn" onmousedown="forward()" onmouseup="releaseButton()"
-                    ontouchstart="forward();event.preventDefault()" ontouchend="releaseButton()">▲</button>
-                  <div></div>
-                  <button class="dpad-btn" onmousedown="left()" onmouseup="releaseButton()"
-                    ontouchstart="left();event.preventDefault()" ontouchend="releaseButton()">◀</button>
-                  <button class="dpad-btn stop-btn" onclick="stopHard()">■</button>
-                  <button class="dpad-btn" onmousedown="right()" onmouseup="releaseButton()"
-                    ontouchstart="right();event.preventDefault()" ontouchend="releaseButton()">▶</button>
-                  <div></div>
-                  <button class="dpad-btn" onmousedown="back()" onmouseup="releaseButton()"
-                    ontouchstart="back();event.preventDefault()" ontouchend="releaseButton()">▼</button>
-                  <div></div>
-                </div>
+              <div style="font-size: 40px; filter: drop-shadow(0 0 10px rgba(245,158,11,0.3));">🎮</div>
+              <div style="font-family: var(--font-head); font-size: 16px; font-weight: 900; letter-spacing: 2px; color: #f59e0b; text-align: center;">MANUAL OVERRIDE</div>
+              <div style="font-size: 11px; color: var(--muted); text-align: center; line-height: 1.4;">
+                Take direct control of the robot bringup and operate manually via D-Pad.
               </div>
-              
-              <div style="width: 100%; margin-top: 4px;">
-                <div class="speed-display" style="width: 100%; display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 6px;">
-                  <span style="color: var(--muted); letter-spacing: 1px;">DRIVING SPEED</span>
-                  <span class="speed-val" id="home-spd-val" style="color: var(--accent); font-weight: bold;">0.15 m/s</span>
-                </div>
-                <input type="range" id="home-spd-range" min="0.05" max="0.3" step="0.01" value="0.15"
-                  oninput="updateSpeed(this.value,'home-spd-val')" style="width: 100%;">
+              <div style="
+                margin-top: 8px;
+                padding: 8px 16px;
+                background: rgba(245,158,11,0.12);
+                border: 1px solid #f59e0b;
+                border-radius: 8px;
+                color: #f59e0b;
+                font-family: var(--font-head);
+                font-size: 11px;
+                font-weight: bold;
+                letter-spacing: 1px;
+              ">
+                OPEN CONTROLLER
               </div>
             </div>
 
@@ -1896,6 +1985,7 @@
               Mapping</button>
             <button class="btn-warn" id="btn-edit-map" onclick="openMapEditor()" style="margin-bottom:8px;"
               type="button">✏️ Edit Map</button>
+            <button class="btn" id="btn-back-mapping" onclick="switchView('home')" style="margin-bottom:8px;">← Back to Home</button>
           </div>
 
           <!-- Save map — shown after stop -->
@@ -1941,7 +2031,17 @@
           </div>
         </div>
 
-        <div class="main-area">
+        <div class="main-area" style="display:flex; flex-direction:column; position:relative;">
+          <!-- Mapping View Header with Back Button -->
+          <div style="background:var(--panel); border-bottom:1px solid var(--border); padding:12px 20px; display:flex; align-items:center; justify-content:space-between; z-index:10; height:50px; box-sizing:border-box;">
+            <div style="display:flex; align-items:center; gap:12px;">
+              <button onclick="switchView('home')" class="btn" style="padding:6px 12px; font-size:11px; display:flex; align-items:center; gap:6px; background:var(--panel2); border:1px solid var(--border); color:var(--text); cursor:pointer; border-radius:4px; font-weight:600; text-transform:uppercase; letter-spacing:0.5px; transition:all 0.15s;">
+                <span>←</span> <span>Back</span>
+              </button>
+              <span style="font-family:var(--font-head); font-size:12px; letter-spacing:2px; color:var(--accent); font-weight:900;">MAPPING MODULE</span>
+            </div>
+            <div id="mapping-status-label" style="font-size:11px; color:var(--muted); font-family:var(--font-head); letter-spacing:1px; font-weight:700;">IDLE</div>
+          </div>
           <!-- Map placeholder before mapping starts -->
           <div id="map-placeholder"
             style="flex:1;min-height:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px;color:var(--muted);">
@@ -1999,6 +2099,7 @@
               <button class="btn-sm" onclick="loadMapList()">↻ Refresh</button>
               <button class="btn" onclick="selectMap()">👁 VIEW MAP</button>
               <button class="btn-primary" onclick="confirmAndLocalize()">✅ USE THIS MAP</button>
+              <button class="btn" onclick="switchView('home')" style="margin-top:8px;">← Back to Home</button>
             </div>
           </div>
 
@@ -2071,7 +2172,17 @@
           </div>
         </div>
 
-        <div class="main-area">
+        <div class="main-area" style="display:flex; flex-direction:column; position:relative;">
+          <!-- Localization View Header with Back Button -->
+          <div style="background:var(--panel); border-bottom:1px solid var(--border); padding:12px 20px; display:flex; align-items:center; justify-content:space-between; z-index:10; height:50px; box-sizing:border-box;">
+            <div style="display:flex; align-items:center; gap:12px;">
+              <button onclick="switchView('home')" class="btn" style="padding:6px 12px; font-size:11px; display:flex; align-items:center; gap:6px; background:var(--panel2); border:1px solid var(--border); color:var(--text); cursor:pointer; border-radius:4px; font-weight:600; text-transform:uppercase; letter-spacing:0.5px; transition:all 0.15s;">
+                <span>←</span> <span>Back</span>
+              </button>
+              <span style="font-family:var(--font-head); font-size:12px; letter-spacing:2px; color:var(--accent); font-weight:900;">LOCALIZATION MODULE</span>
+            </div>
+            <div id="localization-status-label" style="font-size:11px; color:var(--muted); font-family:var(--font-head); letter-spacing:1px; font-weight:700;">IDLE</div>
+          </div>
           <!-- Preview area — shows image before localization starts -->
           <div id="loc-preview-area" style="flex:1;min-height:0;position:relative;overflow:hidden;background:#020912;">
             <div id="loc-empty-msg"
@@ -2332,8 +2443,166 @@
         </div>
       </div>
 
+      <!-- Localization Section -->
+      <div style="margin-bottom:20px;">
+        <div style="font-family:var(--font-head);font-size:11px;letter-spacing:2px;color:var(--muted);
+           margin-bottom:12px;padding-bottom:6px;border-bottom:1px solid var(--border);">📍 LOCALIZATION</div>
+        <button onclick="closeSettings();switchView('localization');" class="btn-primary"
+          style="margin-bottom:8px;font-size:14px;padding:14px 18px;background:linear-gradient(135deg,#0ea5e9,#0284c7);border-color:#38bdf8;width:100%;">📍 Open Localization View</button>
+        <div style="font-size:11px;color:var(--muted);line-height:1.6;">
+          Configure localization, select a map, set 2D pose estimate, or set 2D nav goal.
+        </div>
+      </div>
+
+      <!-- Camera Section -->
+      <div style="margin-bottom:20px;">
+        <div style="font-family:var(--font-head);font-size:11px;letter-spacing:2px;color:var(--muted);
+           margin-bottom:12px;padding-bottom:6px;border-bottom:1px solid var(--border);">📷 CAMERA STREAM</div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <select id="settings-cam-res" onchange="updateCamResolutionSetting()" style="background:rgba(255,255,255,0.05);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:12px 14px;font-size:13px;font-family:var(--font-body);outline:none;">
+            <option value="low">Low (240p, 10 FPS) — Save Data</option>
+            <option value="medium">Medium (360p, 12 FPS)</option>
+            <option value="high" selected>High (480p, 15 FPS) — Recommended</option>
+            <option value="max">Maximum (Original, 30 FPS)</option>
+          </select>
+          <div style="font-size:11px;color:var(--muted);line-height:1.6;">
+            Lowering resolution and frame rate reduces network usage and eliminates feed lag.
+          </div>
+        </div>
+      </div>
+
 
     </div>
+  </div>
+
+  <!-- Manual Override Modal Overlay -->
+  <div id="override-modal" style="
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 9, 20, 0.7);
+      backdrop-filter: blur(15px);
+      -webkit-backdrop-filter: blur(15px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 999990; /* below loading-overlay which is 9999999 */
+  ">
+    <!-- Modal Content -->
+    <div style="
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 24px;
+        padding: 32px;
+        width: 90%;
+        max-width: 360px;
+        box-shadow: 0 24px 64px rgba(0,0,0,0.6);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 20px;
+        position: relative;
+    ">
+      <!-- Glow decoration -->
+      <div style="
+          position: absolute;
+          top: -20px;
+          left: 50%;
+          transform: translateX(-50%);
+          width: 80px;
+          height: 80px;
+          background: rgba(245,158,11,0.2);
+          filter: blur(25px);
+          border-radius: 50%;
+          pointer-events: none;
+      "></div>
+
+      <div style="font-family: var(--font-head); font-size: 16px; letter-spacing: 2px; color: #f59e0b; font-weight: bold; text-align: center;">
+        🎮 MANUAL OVERRIDE
+      </div>
+
+      <!-- Controls Block -->
+      <div style="display: flex; gap: 12px; width: 100%; justify-content: center;">
+        <!-- START ROBOT BRINGUP BUTTON -->
+        <button id="btn-override-start" onclick="startOverrideRobot()" style="
+            flex: 1;
+            padding: 10px 14px;
+            border-radius: 10px;
+            border: 2px solid #22c55e;
+            background: rgba(34,197,94,0.1);
+            color: #22c55e;
+            font-family: var(--font-head);
+            font-size: 11px;
+            font-weight: 900;
+            letter-spacing: 1px;
+            cursor: pointer;
+            transition: all 0.2s;
+        ">
+          ▶ START ROBOT
+        </button>
+        <!-- STOP ROBOT BUTTON -->
+        <button id="btn-override-stop" onclick="stopOverrideRobot()" style="
+            flex: 1;
+            padding: 10px 14px;
+            border-radius: 10px;
+            border: 2px solid #ef4444;
+            background: rgba(239,68,68,0.1);
+            color: #ef4444;
+            font-family: var(--font-head);
+            font-size: 11px;
+            font-weight: 900;
+            letter-spacing: 1px;
+            cursor: pointer;
+            transition: all 0.2s;
+        ">
+          ⏹ STOP ROBOT
+        </button>
+      </div>
+
+      <!-- Status Indicator -->
+      <div style="display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted);">
+        <span id="override-status-dot" style="width: 8px; height: 8px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 8px #ef4444;"></span>
+        <span id="override-status-text">OFFLINE</span>
+      </div>
+
+      <!-- D-PAD REMOTE CONTROL -->
+      <div style="text-align: center; margin-top: 10px;">
+        <div class="dpad">
+          <div></div>
+          <button class="dpad-btn" onmousedown="forward()" onmouseup="releaseButton()"
+            ontouchstart="forward();event.preventDefault()" ontouchend="releaseButton()">▲</button>
+          <div></div>
+          <button class="dpad-btn" onmousedown="left()" onmouseup="releaseButton()"
+            ontouchstart="left();event.preventDefault()" ontouchend="releaseButton()">◀</button>
+          <button class="dpad-btn stop-btn" onclick="stopHard()">■</button>
+          <button class="dpad-btn" onmousedown="right()" onmouseup="releaseButton()"
+            ontouchstart="right();event.preventDefault()" ontouchend="releaseButton()">▶</button>
+          <div></div>
+          <button class="dpad-btn" onmousedown="back()" onmouseup="releaseButton()"
+            ontouchstart="back();event.preventDefault()" ontouchend="releaseButton()">▼</button>
+          <div></div>
+        </div>
+      </div>
+
+      <!-- Speed Slider -->
+      <div style="width: 100%;">
+        <div style="width: 100%; display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 6px;">
+          <span style="color: var(--muted); letter-spacing: 1px;">DRIVING SPEED</span>
+          <span id="override-spd-val" style="color: var(--accent); font-weight: bold;">0.15 m/s</span>
+        </div>
+        <input type="range" id="override-spd-range" min="0.05" max="0.3" step="0.01" value="0.15" style="width: 100%;">
+      </div>
+    </div>
+  </div>
+
+  <!-- Dynamic Loading Overlay -->
+  <div id="loading-overlay">
+    <div class="loading-spinner-container">
+      <div class="loading-spinner-outer"></div>
+      <div class="loading-spinner-inner"></div>
+      <div class="loading-spinner-center"></div>
+    </div>
+    <div id="loading-overlay-text">LOADING SYSTEM...</div>
+    <div id="loading-overlay-subtext">Please wait while the process initializes. Do not refresh or disconnect.</div>
   </div>
 
   <div id="toast" class="toast"></div>
@@ -2380,7 +2649,7 @@
 
     /* Init all speed sliders to 0.15 m/s */
     (function () {
-      ['home-spd-range', 'map-spd-range', 'loc-spd-range', 'del-spd-range'].forEach(function (id) {
+      ['home-spd-range', 'map-spd-range', 'loc-spd-range', 'del-spd-range', 'override-spd-range'].forEach(function (id) {
         var el = document.getElementById(id);
         if (el) el.addEventListener('input', function () { updateSpeed(this.value, this.id.replace('-range', '-val')); });
       });
@@ -2389,6 +2658,7 @@
       updateSpeed(0.15, 'map-spd-val');
       updateSpeed(0.15, 'loc-spd-val');
       updateSpeed(0.15, 'del-spd-val');
+      updateSpeed(0.15, 'override-spd-val');
     })();
 
     /* ── CAMERA ───────────────────────────────────────────── */
@@ -2404,8 +2674,21 @@
         var host = window.location.hostname || 'localhost';
         var port = (RobotConfig.ports && RobotConfig.ports.camera) || 8080;
         var topic = (RobotConfig.topics && RobotConfig.topics.camera) || '/camera/image_raw';
+        
+        var camRes = localStorage.getItem('robomuse_cam_res') || 'high';
+        var params = '&quality=50&width=640&height=480&fps=15'; // Default High
+        if (camRes === 'low') {
+          params = '&quality=30&width=320&height=240&fps=10';
+        } else if (camRes === 'medium') {
+          params = '&quality=45&width=480&height=360&fps=12';
+        } else if (camRes === 'high') {
+          params = '&quality=50&width=640&height=480&fps=15';
+        } else if (camRes === 'max') {
+          params = '&quality=70&width=640&height=480';
+        }
+        
         return 'http://' + host + ':' + port +
-          '/stream?topic=' + topic + '&type=mjpeg&quality=70&width=640&height=480';
+          '/stream?topic=' + topic + '&type=mjpeg' + params;
       }
 
       var _cameraEnabled = true;
@@ -2487,6 +2770,46 @@
         });
       }
 
+      function updateCamResolutionSetting() {
+        var sel = document.getElementById('settings-cam-res');
+        if (sel) {
+          localStorage.setItem('robomuse_cam_res', sel.value);
+          showToast('📷 Camera resolution updated to ' + sel.options[sel.selectedIndex].text, 'success');
+          _applyCameraFeeds();
+        }
+      }
+
+      function initCamResolutionSetting() {
+        var saved = localStorage.getItem('robomuse_cam_res') || 'high';
+        var sel = document.getElementById('settings-cam-res');
+        if (sel) {
+          sel.value = saved;
+        }
+      }
+
+      function showLoadingOverlay(text, subtext) {
+        var overlay = document.getElementById('loading-overlay');
+        var textEl = document.getElementById('loading-overlay-text');
+        var subtextEl = document.getElementById('loading-overlay-subtext');
+        if (overlay) {
+          if (text) textEl.textContent = text.toUpperCase();
+          if (subtext) {
+            subtextEl.textContent = subtext;
+            subtextEl.style.display = 'block';
+          } else {
+            subtextEl.style.display = 'none';
+          }
+          overlay.classList.add('active');
+        }
+      }
+
+      function hideLoadingOverlay() {
+        var overlay = document.getElementById('loading-overlay');
+        if (overlay) {
+          overlay.classList.remove('active');
+        }
+      }
+
       /* ── VIEW SWITCHER ────────────────────────────────────── */
       var _currentView = 'home';
       function switchView(name) {
@@ -2501,14 +2824,117 @@
         var t = document.getElementById('tab-' + name);
         if (t) t.classList.add('active');
         /* special case: home tab */
-        if (name === 'home') document.querySelector('.tab-btn').classList.add('active');
+        if (name === 'home') {
+          var homeTab = document.getElementById('tab-home');
+          if (homeTab) homeTab.classList.add('active');
+        }
         _currentView = name;
+
+        /* Centralized Map Container Swapping and State Cleanup */
+        if (name === 'mapping') {
+          /* Clean up localization layers first to avoid leakage */
+          if (typeof stopMapPolling === 'function') stopMapPolling();
+          if (typeof clearScan === 'function') clearScan();
+          if (typeof clearCostmap === 'function') clearCostmap();
+          if (typeof clearPath === 'function') clearPath();
+          if (typeof costmapVisible !== 'undefined') costmapVisible = false;
+          var costToggle = document.getElementById('toggle-costmap');
+          if (costToggle) costToggle.checked = false;
+
+          poseHasBeenSet = false;
+          mapMode = 'idle';
+          _robotYawRad = 0;
+          if (typeof robotLayer !== 'undefined' && robotLayer) { robotLayer.visible = false; robotLayer.x = 0; robotLayer.y = 0; }
+          if (typeof laserLayer !== 'undefined' && laserLayer) laserLayer.visible = false;
+          if (typeof poseArrowContainer !== 'undefined' && poseArrowContainer) poseArrowContainer.visible = false;
+          if (typeof goalArrowContainer !== 'undefined' && goalArrowContainer) goalArrowContainer.visible = false;
+          if (typeof homeMarkerLayer !== 'undefined' && homeMarkerLayer) homeMarkerLayer.visible = false;
+          if (typeof waypointLayer !== 'undefined' && waypointLayer) waypointLayer.visible = false;
+          if (typeof stage !== 'undefined' && stage) stage.update();
+
+          var mc = document.getElementById('mapContainer');
+          var ma = document.querySelector('#view-mapping .main-area');
+          if (mc && ma) {
+            mc.style.position = '';
+            mc.style.inset = '';
+            mc.style.zIndex = '';
+            var resizer = document.getElementById('resizer-bottom-mapping');
+            ma.insertBefore(mc, resizer || null);
+            
+            /* Toggle visibility based on mapping start state */
+            var startBtn = document.getElementById('btn-start-mapping');
+            if (startBtn && startBtn.style.display === 'none') {
+              mc.style.display = 'block';
+              document.getElementById('map-placeholder').style.display = 'none';
+            } else {
+              mc.style.display = 'none';
+              document.getElementById('map-placeholder').style.display = 'flex';
+            }
+          }
+        } else if (name === 'localization') {
+          /* Move mapContainer into localization preview area */
+          var mc = document.getElementById('mapContainer');
+          var pa = document.getElementById('loc-preview-area');
+          if (mc && pa) {
+            mc.style.removeProperty('display');
+            mc.style.position = 'absolute';
+            mc.style.inset = '0';
+            mc.style.width = '';
+            mc.style.height = '';
+            mc.style.zIndex = '5';
+            pa.appendChild(mc);
+            mc.style.display = 'block';
+          }
+          var mapEl = document.getElementById('map');
+          if (mapEl) mapEl.style.display = 'block';
+
+          /* Restore full localization UI state (polling, active layers, buttons) if already active */
+          if (localStorage.getItem('robomuse_loc_active') === '1') {
+            var savedMap = localStorage.getItem('robomuse_loc_map') || '';
+            if (typeof _restoreLocalizationUI === 'function') {
+              _restoreLocalizationUI(savedMap);
+            }
+          }
+        }
+
+        /* Update header status labels */
+        _updateHeaderStatusLabels();
+
         /* Init delivery view when navigating to it */
         if (name === 'delivery' && typeof initDeliveryView === 'function') initDeliveryView();
         if (name === 'localization' && typeof initLocalizationView === 'function') initLocalizationView();
         if (name === 'programs' && typeof initProgramView === 'function') initProgramView();
         /* Trigger viewer resize after view switch so canvas fills new size */
         setTimeout(function () { if (typeof resizeViewer === 'function') resizeViewer(); }, 30);
+      }
+
+      function _updateHeaderStatusLabels() {
+        var mapStatus = document.getElementById('mapping-status-label');
+        if (mapStatus) {
+          var startBtn = document.getElementById('btn-start-mapping');
+          var stopBtn = document.getElementById('btn-stop-mapping');
+          if (startBtn && startBtn.style.display === 'none') {
+            mapStatus.textContent = 'MAPPING ACTIVE';
+            mapStatus.style.color = 'var(--green)';
+          } else if (stopBtn && stopBtn.style.display === 'none' && document.getElementById('save-map-block').style.display === 'block') {
+            mapStatus.textContent = 'MAP STOPPED - SAVE OR DISCARD';
+            mapStatus.style.color = 'var(--yellow)';
+          } else {
+            mapStatus.textContent = 'IDLE';
+            mapStatus.style.color = 'var(--muted)';
+          }
+        }
+
+        var locStatus = document.getElementById('localization-status-label');
+        if (locStatus) {
+          if (localStorage.getItem('robomuse_loc_active') === '1') {
+            locStatus.textContent = 'LOCALIZATION ACTIVE';
+            locStatus.style.color = 'var(--accent)';
+          } else {
+            locStatus.textContent = 'IDLE';
+            locStatus.style.color = 'var(--muted)';
+          }
+        }
       }
 
       /* ── MAPPING FLOW ─────────────────────────────────────── */
@@ -2523,11 +2949,18 @@
         document.getElementById('btn-start-mapping').style.display = 'none';
         document.getElementById('btn-stop-mapping').style.display = 'block';
         document.getElementById('save-map-block').style.display = 'none';
+        
+        var editBtn = document.getElementById('btn-edit-map');
+        if (editBtn) editBtn.style.display = 'none';
+        var backBtn = document.getElementById('btn-back-mapping');
+        if (backBtn) backBtn.style.display = 'none';
+
         /* Resize AFTER container is visible so canvas gets correct dimensions */
         setTimeout(function () {
           if (typeof resizeViewer === 'function') resizeViewer();
           startMapping();    /* mapping.js — starts SLAM, shows robot */
           startMapPolling(); /* app.js — begins /map_meta polling */
+          if (typeof _updateHeaderStatusLabels === 'function') _updateHeaderStatusLabels();
         }, 30);
       }
 
@@ -2536,6 +2969,7 @@
         document.getElementById('save-map-block').style.display = 'block';
         stopMapping(); /* mapping.js */
         /* Keep polling alive so user sees the final map before saving */
+        if (typeof _updateHeaderStatusLabels === 'function') _updateHeaderStatusLabels();
       }
 
       /* saveMapAndReturn() defined in mapping.js */
@@ -2621,6 +3055,7 @@
           if (typeof resizeViewer === 'function') resizeViewer();
           if (typeof centerOnRobot === 'function') centerOnRobot();
           if (typeof redrawOverlay === 'function') redrawOverlay();
+          if (typeof _updateHeaderStatusLabels === 'function') _updateHeaderStatusLabels();
         }, 80);
       }
 
@@ -2664,6 +3099,7 @@
           var mapName = document.getElementById('mapSelect').value;
           localStorage.setItem('robomuse_loc_active', '1');
           localStorage.setItem('robomuse_loc_map', mapName);
+          if (typeof _updateHeaderStatusLabels === 'function') _updateHeaderStatusLabels();
         }, 80);
       }
 
@@ -2713,12 +3149,15 @@
         document.getElementById('loc-step-select').style.display = 'block';
         document.getElementById('loc-step-controls').style.display = 'none';
         document.getElementById('loc-pose-status').textContent = 'No';
-
-        fetch(SERVER_URL + '/stop_localization', { method: 'POST' }).catch(() => { });
+        showLoadingOverlay('Stopping Navigation...', 'Shutting down Nav2 and AMCL...');
+        fetch(SERVER_URL + '/stop_localization', { method: 'POST' })
+          .then(function () { hideLoadingOverlay(); })
+          .catch(function () { hideLoadingOverlay(); });
         /* Clear persisted localization state */
         localStorage.removeItem('robomuse_loc_active');
         localStorage.removeItem('robomuse_loc_map');
         showToast('⏹ Localization stopped', 'info');
+        if (typeof _updateHeaderStatusLabels === 'function') _updateHeaderStatusLabels();
         switchView('home');
       }
 
@@ -2772,6 +3211,7 @@
       function toggleRobot() {
         var btn = document.getElementById('btn-start-robot');
         if (!_robotRunning) {
+          showLoadingOverlay('Starting Robot...', 'Launching raw bringup drivers...');
           fetch(SERVER_URL + '/start_robot', { method: 'POST' })
             .then(r => r.json())
             .then(function (d) {
@@ -2788,10 +3228,15 @@
               if (barEl) { barEl.style.width = '0%'; }
               /* Immediately reload camera feed when robot starts */
               setTimeout(_applyCameraFeeds, 1500);  /* short delay for camera node to start */
+              hideLoadingOverlay();
               showToast('🤖 Robot bringup started', 'success');
             })
-            .catch(() => showToast('⚠ Failed to start robot', 'error'));
+            .catch(() => {
+              hideLoadingOverlay();
+              showToast('⚠ Failed to start robot', 'error');
+            });
         } else {
+          showLoadingOverlay('Stopping Robot...', 'Shutting down raw bringup drivers...');
           fetch(SERVER_URL + '/stop_robot', { method: 'POST' })
             .then(r => r.json())
             .then(function () {
@@ -2805,9 +3250,13 @@
                 var el = document.getElementById(id);
                 if (el) el.src = '';
               });
+              hideLoadingOverlay();
               showToast('⏹ Robot bringup stopped', 'info');
             })
-            .catch(() => showToast('⚠ Failed to stop robot', 'error'));
+            .catch(() => {
+              hideLoadingOverlay();
+              showToast('⚠ Failed to stop robot', 'error');
+            });
         }
       }
       /* Poll robot status on load */
@@ -2827,6 +3276,128 @@
             }
           }).catch(function () { });
       })();
+
+      /* ── MANUAL OVERRIDE FUNCTIONS ─────────────────── */
+      function openManualOverride() {
+        var modal = document.getElementById('override-modal');
+        if (modal) {
+          modal.style.display = 'flex';
+        }
+        _updateOverrideStatus();
+      }
+
+      function _updateOverrideStatus() {
+        fetch(SERVER_URL + '/robot_status')
+          .then(r => r.json())
+          .then(function (d) {
+            var dot = document.getElementById('override-status-dot');
+            var text = document.getElementById('override-status-text');
+            var startBtn = document.getElementById('btn-override-start');
+            if (d.running) {
+              if (dot) {
+                dot.style.background = '#22c55e';
+                dot.style.boxShadow = '0 0 8px #22c55e';
+              }
+              if (text) text.textContent = 'ONLINE (Bringup Active)';
+              if (startBtn) startBtn.disabled = true;
+            } else {
+              if (dot) {
+                dot.style.background = '#ef4444';
+                dot.style.boxShadow = '0 0 8px #ef4444';
+              }
+              if (text) text.textContent = 'OFFLINE (Stopped)';
+              if (startBtn) startBtn.disabled = false;
+            }
+          })
+          .catch(function() {
+            var dot = document.getElementById('override-status-dot');
+            var text = document.getElementById('override-status-text');
+            if (dot) {
+              dot.style.background = '#ef4444';
+              dot.style.boxShadow = '0 0 8px #ef4444';
+            }
+            if (text) text.textContent = 'OFFLINE (Connection Error)';
+          });
+      }
+
+      function startOverrideRobot() {
+        showLoadingOverlay('Starting Robot...', 'Launching raw bringup drivers...');
+        fetch(SERVER_URL + '/start_robot', { method: 'POST' })
+          .then(r => r.json())
+          .then(function (d) {
+            var tries = 0;
+            function poll() {
+              tries++;
+              if (tries > 30) {
+                hideLoadingOverlay();
+                showToast('⚠ Start Robot Bringup timed out', 'error');
+                _updateOverrideStatus();
+                return;
+              }
+              fetch(SERVER_URL + '/robot_status')
+                .then(r => r.json())
+                .then(function (st) {
+                  if (st.running) {
+                    hideLoadingOverlay();
+                    showToast('🤖 Robot bringup started', 'success');
+                    _updateOverrideStatus();
+                    _robotRunning = true;
+                    var btn = document.getElementById('btn-start-robot');
+                    if (btn) {
+                      btn.textContent = '⏹ STOP ROBOT';
+                      btn.style.borderColor = '#ef4444';
+                      btn.style.background = 'rgba(239,68,68,0.12)';
+                      btn.style.color = '#ef4444';
+                    }
+                    setTimeout(_applyCameraFeeds, 1500);
+                  } else {
+                    setTimeout(poll, 1000);
+                  }
+                })
+                .catch(() => setTimeout(poll, 1000));
+            }
+            poll();
+          })
+          .catch(() => {
+            hideLoadingOverlay();
+            showToast('⚠ Failed to start robot', 'error');
+            _updateOverrideStatus();
+          });
+      }
+
+      function stopOverrideRobot() {
+        showLoadingOverlay('Stopping Robot...', 'Shutting down raw bringup drivers...');
+        fetch(SERVER_URL + '/stop_robot', { method: 'POST' })
+          .then(r => r.json())
+          .then(function () {
+            _robotRunning = false;
+            var btn = document.getElementById('btn-start-robot');
+            if (btn) {
+              btn.textContent = '▶ START ROBOT';
+              btn.style.borderColor = '#22c55e';
+              btn.style.background = 'rgba(34,197,94,0.12)';
+              btn.style.color = '#22c55e';
+            }
+            /* Clear camera feeds */
+            ['camera-feed', 'camera-feed-loc', 'camera-feed-del'].forEach(function (id) {
+              var el = document.getElementById(id);
+              if (el) el.src = '';
+            });
+            hideLoadingOverlay();
+            showToast('⏹ Robot bringup stopped', 'info');
+            _updateOverrideStatus();
+            
+            var modal = document.getElementById('override-modal');
+            if (modal) {
+              modal.style.display = 'none';
+            }
+          })
+          .catch(() => {
+            hideLoadingOverlay();
+            showToast('⚠ Failed to stop robot', 'error');
+            _updateOverrideStatus();
+          });
+      }
 
       /* ── THEME TOGGLE ──────────────────────────────── */
       var _darkTheme = true;
@@ -2893,11 +3464,14 @@
         if (_bringupPollTries > 60) {
           _amrStarting = false;
           _setAMRCard(false, '');
+          hideLoadingOverlay();
           updateUIStates();
           showToast('⚠ Robot bringup timed out — check hardware connections', 'error');
           _stopAMR();
           return;
         }
+
+        showLoadingOverlay('Starting Robot Bringup...', 'Confirming hardware driver status... (' + _bringupPollTries + 's)');
 
         fetch(SERVER_URL + '/robot_status')
           .then(function (r) { return r.json(); })
@@ -2913,10 +3487,12 @@
                 if (!_amrStarting) return;
                 if (_countdown <= 0) {
                   _setAMRCard(false, '⏳ Bringup ready — finding latest map...');
+                  showLoadingOverlay('Starting Navigation...', 'Locating most recent map file...');
                   _autoLoadAndLocalize();
                   return;
                 }
                 _setAMRCard(false, '⏳ Bringup started — navigation in ' + _countdown + 's (teleop disabled)...');
+                showLoadingOverlay('Initializing Navigation...', 'Starting navigation modules in ' + _countdown + 's...');
                 _countdown--;
                 _navDelayTimer = setTimeout(_tick, 1000);
               }
@@ -2937,34 +3513,44 @@
 
       function _pollNavigationStatus(mapYaml) {
         _navPollTries++;
-        /* Allow up to 90 seconds for Nav2/AMCL to fully initialise */
-        if (_navPollTries > 60) {
+        /* Allow up to 150 s (75 × 2 s) for the nav2 launch process to start.
+           We poll /localization/status (process-alive) NOT /amcl/ready because
+           startLocalization() already runs _publishPoseWhenReady which also polls
+           /amcl/ready — running both in parallel caused a race condition where
+           neither loop could complete and the UI stayed stuck in "starting". */
+        if (_navPollTries > 75) {
           _amrStarting = false;
           _setAMRCard(false, '');
+          hideLoadingOverlay();
           updateUIStates();
-          showToast('⚠ Navigation failed to initialise — try restarting AMR', 'error');
-          _stopAMR();
+          showToast('⚠ Nav2 did not start — check launch file / robot hardware', 'error');
+          /* Do NOT call _stopAMR() here — bringup may still be useful.
+             Let the user manually stop if needed. */
           return;
         }
 
-        fetch(SERVER_URL + '/amcl/ready')
+        showLoadingOverlay('Starting Navigation...', 'Warming up Nav2 stack (' + (_navPollTries * 2) + 's)...');
+
+        fetch(SERVER_URL + '/localization/status')
           .then(function (r) { return r.json(); })
           .then(function (d) {
             if (!_amrStarting) return;
-            if (d.ready) {
-              _amrActive = true;
+            /* d.running = true once the bringup_launch subprocess is alive */
+            if (d.running) {
+              _amrActive   = true;
               _amrStarting = false;
               _setAMRCard(true, '✅ Robot ON — Map: ' + mapYaml);
+              hideLoadingOverlay();
               updateUIStates();
               showToast('✅ AMR started — navigation active with ' + mapYaml, 'success');
             } else {
-              _setAMRCard(false, '⏳ Waiting for Nav2/AMCL... (' + _navPollTries + ')');
-              _navPollTimer = setTimeout(function () { _pollNavigationStatus(mapYaml); }, 1500);
+              _setAMRCard(false, '⏳ Waiting for Nav2 launch... (' + _navPollTries + 's)');
+              _navPollTimer = setTimeout(function () { _pollNavigationStatus(mapYaml); }, 2000);
             }
           })
           .catch(function () {
             if (!_amrStarting) return;
-            _navPollTimer = setTimeout(function () { _pollNavigationStatus(mapYaml); }, 1500);
+            _navPollTimer = setTimeout(function () { _pollNavigationStatus(mapYaml); }, 2000);
           });
       }
 
@@ -2972,33 +3558,39 @@
         if (_amrStarting) return;
         _amrStarting = true;
         _bringupPollTries = 0;
+        _navPollTries = 0;
+        /* Clear ALL pending timers from any previous attempt */
         if (_bringupPollTimer) { clearTimeout(_bringupPollTimer); _bringupPollTimer = null; }
-        if (_navPollTimer) { clearTimeout(_navPollTimer); _navPollTimer = null; }
+        if (_navPollTimer)     { clearTimeout(_navPollTimer);     _navPollTimer     = null; }
+        if (_navDelayTimer)    { clearTimeout(_navDelayTimer);    _navDelayTimer    = null; }
         _setAMRCard(false, '⏳ Starting robot bringup...');
+        showLoadingOverlay('Starting Robot System...', 'Initializing bringup launch scripts...');
         updateUIStates();
 
-        /* Step 1: Start robot bringup */
+        /* Step 1: Fire /start_robot — returns immediately once subprocess is launched */
         fetch(SERVER_URL + '/start_robot', { method: 'POST' })
           .then(function (r) { return r.json(); })
           .then(function (d) {
             _robotRunning = true;
-            /* Update hidden button state for compatibility */
             var btn = document.getElementById('btn-start-robot');
-            if (btn) { btn.textContent = '⏹ STOP ROBOT'; }
+            if (btn) btn.textContent = '⏹ STOP ROBOT';
             _weightSuppressUntil = Date.now() + 3000;
             setTimeout(_applyCameraFeeds, 1500);
+            /* Step 2: Poll until robot_process is confirmed running on server */
             _pollBringupStatus();
           })
           .catch(function () {
             _amrStarting = false;
             _setAMRCard(false, '');
+            hideLoadingOverlay();
             updateUIStates();
-            showToast('⚠ Failed to start robot', 'error');
+            showToast('⚠ Failed to start robot bringup', 'error');
           });
       }
 
       function _autoLoadAndLocalize() {
         _setAMRCard(false, '⏳ Finding latest map...');
+        showLoadingOverlay('Loading Map...', 'Fetching latest environment map...');
 
         /* Fetch the most recent map */
         fetch(SERVER_URL + '/maps/latest')
@@ -3010,6 +3602,7 @@
             if (!d.map) throw new Error('No maps available');
             var mapYaml = d.map;
             _setAMRCard(false, '⏳ Loading map: ' + mapYaml + '...');
+            showLoadingOverlay('Loading Map...', 'Loading map file: ' + mapYaml);
             showToast('🗺 Auto-loading map: ' + mapYaml, 'info');
 
             /* Set map in dropdown for compatibility */
@@ -3030,6 +3623,7 @@
 
             /* Step 3: Start localization with this map */
             _setAMRCard(false, '⏳ Starting navigation with ' + mapYaml + '...');
+            showLoadingOverlay('Starting Navigation...', 'Warming up Nav2 stack with ' + mapYaml);
 
             /* Trigger localization (reuse existing flow) */
             var locMapName = document.getElementById('loc-map-name');
@@ -3061,19 +3655,27 @@
 
             setTimeout(function () {
               if (typeof resizeViewer === 'function') resizeViewer();
+              /* startLocalization() POSTs /start_localization to the server.
+                 It also starts live pose polling and handles pose re-publish.
+                 We do NOT call _pollNavigationStatus here — instead we wait
+                 a fixed 15 s then mark the AMR as active so the UI unblocks.
+                 The user can verify AMCL is working by watching the robot marker. */
               if (typeof startLocalization === 'function') startLocalization();
               if (typeof startMapPolling === 'function') startMapPolling();
               localStorage.setItem('robomuse_loc_active', '1');
               localStorage.setItem('robomuse_loc_map', mapYaml);
 
+              /* Poll /localization/status (process alive check, not AMCL pose).
+                 This avoids racing with _publishPoseWhenReady inside startLocalization. */
               _navPollTries = 0;
               _pollNavigationStatus(mapYaml);
-            }, 80);
+            }, 200);
           })
           .catch(function (e) {
             _amrStarting = false;
             _amrActive = true; /* Robot is running even if map failed */
             _setAMRCard(true, '⚠ Robot ON but no map loaded — use Settings to create one');
+            hideLoadingOverlay();
             updateUIStates();
             showToast('⚠ ' + (e.message || 'Failed to load map') + ' — robot is running', 'error');
           });
@@ -3091,6 +3693,9 @@
         }
         /* Stop localization */
         if (typeof stopLocalizationFlow === 'function') stopLocalizationFlow();
+        
+        showLoadingOverlay('Stopping Robot...', 'Shutting down robot and hardware interfaces...');
+
         /* Stop robot */
         fetch(SERVER_URL + '/stop_robot', { method: 'POST' })
           .then(function (r) { return r.json(); })
@@ -3103,11 +3708,15 @@
               var el = document.getElementById(id); if (el) el.src = '';
             });
             _setAMRCard(false, '');
+            hideLoadingOverlay();
             updateUIStates();
             switchView('home');
             showToast('⏹ AMR stopped', 'info');
           })
-          .catch(function () { showToast('⚠ Failed to stop robot', 'error'); });
+          .catch(function () {
+            hideLoadingOverlay();
+            showToast('⚠ Failed to stop robot', 'error');
+          });
       }
 
       /* ── START / STOP MISSION (Delivery) ──────────────── */
@@ -3149,6 +3758,7 @@
           return;
         }
         _setMissionCard(false, '⏳ Starting delivery mission...');
+        showLoadingOverlay('Starting Mission...', 'Starting AMR delivery mission subprocess...');
 
         /* Enable delivery mode and start */
         _deliveryModeActive = true;
@@ -3160,6 +3770,7 @@
             _pollMissionStart();
           })
           .catch(function () {
+            hideLoadingOverlay();
             showToast('⚠ Failed to start delivery mission', 'error');
             _setMissionCard(false, '');
             updateUIStates();
@@ -3168,6 +3779,7 @@
 
       function _stopMissionDelivery() {
         if (_missionStartPollTimer) { clearTimeout(_missionStartPollTimer); _missionStartPollTimer = null; }
+        showLoadingOverlay('Stopping Mission...', 'Stopping delivery mission and returning home...');
         fetch(SERVER_URL + '/delivery/stop', { method: 'POST' })
           .then(function (r) { return r.json(); })
           .then(function () {
@@ -3176,9 +3788,13 @@
             _deliveryRunning = false;
             if (typeof _stopDeliveryPoll === 'function') _stopDeliveryPoll();
             _setMissionCard(false, '');
+            hideLoadingOverlay();
             updateUIStates();
           })
-          .catch(function () { showToast('⚠ Failed to stop mission', 'error'); });
+          .catch(function () {
+            hideLoadingOverlay();
+            showToast('⚠ Failed to stop mission', 'error');
+          });
       }
 
       /* ── SETTINGS AUTH ─────────────────────────────── */
@@ -3208,6 +3824,7 @@
           if (e) e.style.display = 'none';
           document.getElementById('settings-auth-box').style.display = 'none';
           document.getElementById('settings-panel').style.display = 'block';
+          initCamResolutionSetting();
         } else {
           if (e) e.style.display = 'block';
           document.getElementById('settings-pass').value = '';
@@ -3221,6 +3838,7 @@
         if (sp) sp.addEventListener('keydown', function (e) { if (e.key === 'Enter') authenticateSettings(); });
         var su = document.getElementById('settings-user');
         if (su) su.addEventListener('keydown', function (e) { if (e.key === 'Enter') document.getElementById('settings-pass').focus(); });
+        initCamResolutionSetting();
       });
 
       function closeSettings() {
@@ -3283,6 +3901,7 @@
         _missionStartPollTries++;
         if (_missionStartPollTries > 15) {
           showToast('⚠ Delivery mission failed to start on robot', 'error');
+          hideLoadingOverlay();
           _stopMissionDelivery();
           return;
         }
@@ -3301,6 +3920,7 @@
             _deliveryRunning = true;
             if (typeof _startDeliveryPoll === 'function') _startDeliveryPoll();
             _setMissionCard(true, '🚚 Delivery mission running...');
+            hideLoadingOverlay();
             updateUIStates();
           })
           .catch(function () {
@@ -3314,7 +3934,7 @@
         var chargeCard = document.getElementById('charge-card');
         var btnDock = document.getElementById('btn-dock');
         var btnStartRobot = document.getElementById('btn-start-robot');
-        var rcCard = document.getElementById('home-rc-card');
+        var overrideCard = document.getElementById('manual-override-card');
 
         // 1. AMR Card state
         if (amrCard) {
@@ -3375,18 +3995,19 @@
           }
         }
 
-        // 4. Manual Teleop (RC card) — blurred and disabled during AMR startup sequence
-        if (rcCard) {
-          if (_amrStarting) {
-            rcCard.style.pointerEvents = 'none';
-            rcCard.style.filter       = 'blur(3px)';
-            rcCard.style.opacity      = '0.4';
-            rcCard.title = 'Teleop disabled — waiting for robot bringup + navigation to initialize';
+        // 4. Manual Override Card — blurred and disabled during active AMR or mission sequences
+        overrideCard = document.getElementById('manual-override-card');
+        if (overrideCard) {
+          if (_amrStarting || _amrActive || _missionActive) {
+            overrideCard.style.pointerEvents = 'none';
+            overrideCard.style.filter       = 'blur(3px)';
+            overrideCard.style.opacity      = '0.4';
+            overrideCard.title = 'Manual Override disabled — AMR navigation or mission is active';
           } else {
-            rcCard.style.pointerEvents = '';
-            rcCard.style.filter       = '';
-            rcCard.style.opacity      = '';
-            rcCard.title = '';
+            overrideCard.style.pointerEvents = '';
+            overrideCard.style.filter       = '';
+            overrideCard.style.opacity      = '';
+            overrideCard.title = '';
           }
         }
       }
@@ -3595,8 +4216,8 @@
                 localStorage.removeItem('robomuse_loc_map');
                 return;
               }
-              /* Robot is running — restore localization view */
-              switchView('localization');
+              /* Robot is running — restore localization view in the background */
+              // switchView('localization');
 
               /* Pre-select the saved map in the dropdown */
               var sel = document.getElementById('mapSelect');

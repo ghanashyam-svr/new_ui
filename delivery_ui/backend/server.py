@@ -313,12 +313,15 @@ mission_process      = None   # mission_runner.py subprocess
 active_map_yaml      = None
 
 
-def kill_process(proc):
+def kill_process(proc, name=None):
     if proc and proc.poll() is None:
         try:
-            os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
+            os.killpg(os.getpgid(proc.pid), signal.SIGINT)
         except:
-            pass
+            try:
+                proc.terminate()
+            except:
+                pass
 
 
 def kill_nav_nodes():
@@ -532,33 +535,109 @@ def startRobot():
 
 @app.route("/stop_robot", methods=["POST"])
 def stopRobot():
-    global robot_process, slam_process, localization_process, navigation_process, _latest_pose
-    with _pose_lock:
-        _latest_pose = None
-    # 1. Kill the bringup launch process group (kills all children including lidar drivers)
-    kill_process(robot_process)
-    robot_process = None
-    # 2. Kill by process name to catch any orphaned nodes from the bringup
-    for pattern in [
-        "robomuse_launch", "robot_bringup",
-        "ira_laser_tools", "laser_merger", "merged_laser",   # lidar merger
-        "ldlidar", "rplidar", "urg_node", "laser_scan",       # common lidar drivers
-        "robot_state_publisher", "joint_state_publisher",     # robot description
-    ]:
-        try:
-            subprocess.Popen(["pkill", "-9", "-f", pattern], preexec_fn=os.setsid)
-        except Exception:
-            pass
-    # 3. Also kill nav/slam if running
+    global robot_process
+    global slam_process
+    global localization_process
+    global navigation_process
+    global mission_process
+    global _delivery_launch_process
+    global _delivery_state
+    global _delivery_weight
+    global active_map_yaml
+    global _latest_pose
+
+    # Cancel any active Nav2 goal
     try:
-        kill_nav_nodes()
-        kill_process(slam_process);         slam_process         = None
-        kill_process(localization_process); localization_process = None
-        kill_process(navigation_process);   navigation_process   = None
+        _nav_goal_node.cancel_goal()
+        time.sleep(1)
     except Exception:
         pass
-    # 4. Short delay for nodes to die, then cancel any pending /cmd_vel
-    time.sleep(0.3)
+
+    # Stop Delivery
+    kill_process(_delivery_launch_process, "delivery")
+    _delivery_launch_process = None
+    _delivery_state = "IDLE"
+    _delivery_weight = 0.0
+
+    # Stop mission
+    kill_process(mission_process, "mission")
+    mission_process = None
+
+    # Stop localization exactly like Stop Localization button
+    cleanup_loc_only()
+
+    # Stop robot bringup cleanly
+    kill_process(robot_process, "robot")
+    robot_process = None
+
+    # Kill remaining ROS nodes
+    kill_nav_nodes()
+
+    patterns = [
+        "robomuse_launch",
+        "robot_bringup",
+        "bringup_launch",
+        "rplidar_node",
+        "ldlidar",
+        "laser_merger",
+        "ira_laser_tools",
+        "point_cloud_processing_node",
+        "point_cloud",
+        "custom_filter",
+        "motor_node",
+        "map_server",
+        "amcl",
+        "planner_server",
+        "controller_server",
+        "bt_navigator",
+        "behavior_server",
+        "waypoint_follower",
+        "lifecycle_manager",
+        "realsense2_camera",
+        "jkbms",
+        "auto_charging",
+        "serial_publisher",
+        "esp32_serial",
+        "apriltag",
+        "voice",
+        "led_node",
+        "rviz2",
+    ]
+
+    # Step 1: Send SIGINT (2) for clean ROS2 node shutdown
+    for p in patterns:
+        subprocess.run(
+            ["pkill", "-2", "-f", p],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL
+        )
+
+    # Allow 8 seconds for the nodes (like motor_node and rplidar) to finish cleanups
+    time.sleep(8)
+
+    # Step 2: Send SIGTERM (15) for standard termination on leftover processes
+    for p in patterns:
+        subprocess.run(
+            ["pkill", "-15", "-f", p],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL
+        )
+
+    time.sleep(2)
+
+    # Step 3: Send SIGKILL (9) as a last resort
+    for p in patterns:
+        subprocess.run(
+            ["pkill", "-9", "-f", p],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL
+        )
+
+    with _pose_lock:
+        _latest_pose = None
+
+    active_map_yaml = None
+
     return jsonify({"status": "robot_stopped"})
 
 @app.route("/robot_status")
