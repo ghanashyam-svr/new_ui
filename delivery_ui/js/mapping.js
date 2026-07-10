@@ -169,7 +169,6 @@ function _resetToIdle() {
 function discardMapAndReturn() {
   _resetToIdle();
   showToast("🗑 Map discarded", "info");
-  setTimeout(function () { switchView("home"); }, 400);
 }
 
 var _savingMap = false;
@@ -202,7 +201,6 @@ function saveMapAndReturn() {
 
       showToast("✅ Map saved: " + name, "success");
       _resetToIdle();
-      setTimeout(function () { switchView("home"); }, 400);
     })
     .catch(function (err) {
       _savingMap = false;

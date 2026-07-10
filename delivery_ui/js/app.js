@@ -27,6 +27,9 @@ ros.on("connection", function () {
     ros: ros, name: RobotConfig.topics.cmd_vel,
     messageType: "geometry_msgs/Twist"
   });
+  if (typeof showHomeWarning === "function") {
+    showHomeWarning();
+  }
 });
 ros.on("error", function () {
   document.getElementById("ros-status").textContent = "● ERROR";

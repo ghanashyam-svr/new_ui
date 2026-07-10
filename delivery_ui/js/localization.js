@@ -26,6 +26,156 @@ amclPoseTopic.subscribe(function (msg) {
 });
 
 
+/* ---------- LOCALIZATION STATUS MODAL ---------- */
+
+function showLocalizationStatusModal(text, statusType) {
+  var modal = document.getElementById("localization-status-modal");
+  var content = document.getElementById("loc-modal-content");
+  var glow = document.getElementById("loc-modal-glow");
+  var icon = document.getElementById("loc-modal-icon");
+  var title = document.getElementById("loc-modal-title");
+  var textEl = document.getElementById("loc-modal-text");
+  var okBtn = document.getElementById("loc-modal-ok-btn");
+
+  if (!modal || !textEl) return;
+
+  textEl.textContent = text;
+
+  if (statusType === "success") {
+    if (content) content.style.borderColor = "#22c55e";
+    if (glow) glow.style.background = "rgba(34, 197, 94, 0.2)";
+    if (icon) {
+      icon.textContent = "✅";
+      icon.style.filter = "drop-shadow(0 0 10px rgba(34, 197, 94, 0.3))";
+    }
+    if (title) {
+      title.textContent = "LOCALIZATION OK";
+      title.style.color = "#22c55e";
+    }
+    if (okBtn) {
+      okBtn.style.borderColor = "#22c55e";
+      okBtn.style.background = "rgba(34, 197, 94, 0.1)";
+      okBtn.style.color = "#22c55e";
+    }
+  } else if (statusType === "error") {
+    if (content) content.style.borderColor = "#ef4444";
+    if (glow) glow.style.background = "rgba(239, 68, 68, 0.2)";
+    if (icon) {
+      icon.textContent = "⚠️";
+      icon.style.filter = "drop-shadow(0 0 10px rgba(239, 68, 68, 0.3))";
+    }
+    if (title) {
+      title.textContent = "LOCALIZATION BAD";
+      title.style.color = "#ef4444";
+    }
+    if (okBtn) {
+      okBtn.style.borderColor = "#ef4444";
+      okBtn.style.background = "rgba(239, 68, 68, 0.1)";
+      okBtn.style.color = "#ef4444";
+    }
+  } else { // warning or info
+    if (content) content.style.borderColor = "#f59e0b";
+    if (glow) glow.style.background = "rgba(245, 158, 11, 0.2)";
+    if (icon) {
+      icon.textContent = "⚠️";
+      icon.style.filter = "drop-shadow(0 0 10px rgba(245, 158, 11, 0.3))";
+    }
+    if (title) {
+      title.textContent = "LOCALIZATION WARNING";
+      title.style.color = "#f59e0b";
+    }
+    if (okBtn) {
+      okBtn.style.borderColor = "#f59e0b";
+      okBtn.style.background = "rgba(245, 158, 11, 0.1)";
+      okBtn.style.color = "#f59e0b";
+    }
+  }
+
+  modal.style.display = "flex";
+}
+
+function closeLocStatusModal() {
+  var modal = document.getElementById("localization-status-modal");
+  if (modal) modal.style.display = "none";
+}
+
+
+/* ---------- /localization_status TOPIC ---------- */
+
+var localizationStatusTopic = new ROSLIB.Topic({
+  ros: ros,
+  name: "/localization_status",
+  messageType: "std_msgs/String"
+});
+
+var lastLocStatus = null;
+localizationStatusTopic.subscribe(function (msg) {
+  var status = msg.data.toUpperCase();
+  var el = document.getElementById("topbar-loc-status");
+  if (el) {
+    el.textContent = status;
+    if (status === "GOOD") {
+      el.style.color = "#22c55e"; // green
+    } else if (status === "FAIR") {
+      el.style.color = "#f59e0b"; // orange/yellow
+    } else if (status === "BAD") {
+      el.style.color = "#ef4444"; // red
+    } else {
+      el.style.color = "var(--muted)"; // gray
+    }
+  }
+
+  // Show a popup modal when localization status changes
+  if (status !== lastLocStatus) {
+    lastLocStatus = status;
+    var type = "info";
+    if (status === "GOOD") {
+      type = "success";
+    } else if (status === "BAD") {
+      type = "error";
+    } else if (status === "FAIR") {
+      type = "warning";
+    }
+    showLocalizationStatusModal("Localization Status is " + status, type);
+  }
+});
+
+
+/* ---------- /navigation_feedback TOPIC ---------- */
+
+var navigationFeedbackTopic = new ROSLIB.Topic({
+  ros: ros,
+  name: "/navigation_feedback",
+  messageType: "std_msgs/String"
+});
+
+navigationFeedbackTopic.subscribe(function (msg) {
+  var text = msg.data;
+  var type = "info";
+  var lower = text.toLowerCase();
+  if (lower.includes("good") || lower.includes("successful") || lower.includes("started") || lower.includes("recovered") || lower.includes("enabled") || lower.includes("success")) {
+    type = "success";
+  } else if (lower.includes("bad") || lower.includes("fair") || lower.includes("failed") || lower.includes("stopped") || lower.includes("deactivated") || lower.includes("error") || lower.includes("cancel") || lower.includes("already in progress")) {
+    type = "error";
+  }
+
+  var isLocFeedback = lower.includes("localization") || lower.includes("pose") || lower.includes("attempts") || lower.includes("initialpose");
+  if (isLocFeedback) {
+    var modalType = "warning";
+    if (lower.includes("good") || lower.includes("success") || lower.includes("successful")) {
+      modalType = "success";
+    } else if (lower.includes("bad") || lower.includes("failed") || lower.includes("error")) {
+      modalType = "error";
+    } else if (lower.includes("fair")) {
+      modalType = "warning";
+    }
+    showLocalizationStatusModal(text, modalType);
+  } else {
+    showToast(text, type);
+  }
+});
+
+
 /* ---------- /initialpose TOPIC ---------- */
 
 var initialPoseTopic = new ROSLIB.Topic({
@@ -62,10 +212,11 @@ var _POSE_KEY = "rbm_pose";   /* {x, y, yaw} — updated by every AMCL message *
 var _livePosePollTimer = null;
 
 function _saveLastPose(x, y, yaw) {
-  try { sessionStorage.setItem(_POSE_KEY, JSON.stringify({ x: x, y: y, yaw: yaw })); } catch (e) { }
+  // disabled — don't depend on UI storage
 }
 function _loadLastPose() {
-  try { var r = sessionStorage.getItem(_POSE_KEY); return r ? JSON.parse(r) : null; } catch (e) { return null; }
+  // disabled — don't depend on UI storage
+  return null;
 }
 
 function _applyRobotPose(x, y, yaw, centerIfFirst) {
@@ -114,20 +265,9 @@ function _restorePoseFromBackend() {
   if (poseHasBeenSet) return Promise.resolve(true);
   return _fetchLatestRobotPose(true)
     .then(function (p) {
-      if (p) return true;
-      var saved = _loadLastPose();
-      if (saved) {
-        _applyRobotPose(saved.x, saved.y, saved.yaw, true);
-        return true;
-      }
-      return false;
+      return !!p;
     })
     .catch(function () {
-      var saved = _loadLastPose();
-      if (saved) {
-        _applyRobotPose(saved.x, saved.y, saved.yaw, true);
-        return true;
-      }
       return false;
     });
 }
@@ -151,43 +291,6 @@ function stopLivePosePolling() {
   }
 }
 
-/* Token that lets a manual pose-set cancel the startup auto-publish loop */
-var _posePublishToken = 0;
-
-/* Poll /amcl/ready then publish pose. Each call gets a token;
-   if the token changes (user set pose manually) the loop aborts. */
-function _publishPoseWhenReady(pose, tries, token) {
-  tries = tries || 0;
-  token = token || _posePublishToken;
-  if (tries > 20) {
-    if (typeof hideLoadingOverlay === "function") hideLoadingOverlay();
-    return;
-  }
-  if (token !== _posePublishToken) {
-    if (typeof hideLoadingOverlay === "function") hideLoadingOverlay();
-    return;  /* cancelled by manual pose set */
-  }
-  fetch(SERVER_URL + "/amcl/ready")
-    .then(function (r) { return r.json(); })
-    .then(function (d) {
-      if (token !== _posePublishToken) {
-        if (typeof hideLoadingOverlay === "function") hideLoadingOverlay();
-        return;  /* cancelled */
-      }
-      if (d.ready) {
-        publishInitialPose(pose.x, pose.y, pose.yaw);
-        setTimeout(function () {
-          if (token === _posePublishToken) publishInitialPose(pose.x, pose.y, pose.yaw);
-          if (typeof hideLoadingOverlay === "function") hideLoadingOverlay();
-        }, 1500);
-      } else {
-        setTimeout(function () { _publishPoseWhenReady(pose, tries + 1, token); }, 2000);
-      }
-    })
-    .catch(function () {
-      setTimeout(function () { _publishPoseWhenReady(pose, tries + 1, token); }, 2000);
-    });
-}
 
 function startLocalization() {
   mapMode = "localization";
@@ -215,26 +318,8 @@ function startLocalization() {
       laserLayer.visible = true;
       startLivePosePolling();
 
-      if (d && (d.navigation_active || d.status === "localization_already_running")) {
-        _fetchLatestRobotPose(true);
-        if (typeof hideLoadingOverlay === "function") hideLoadingOverlay();
-        return;
-      }
-
-      var saved = _loadLastPose();
-      if (saved) {
-        /* REFRESH — restore last known position on canvas immediately */
-        _applyRobotPose(saved.x, saved.y, saved.yaw, true);
-        _publishPoseWhenReady(saved);
-      } else {
-        /* FRESH START — spawn robot at home position (0, 0, 0) automatically
-           and publish to AMCL once it is ready. User can refine later with
-           🎯 FIX ROBOT POSITION if the robot is not physically at home. */
-        var homePose = { x: 0, y: 0, yaw: 0 };
-        _applyRobotPose(0, 0, 0, true);
-        _publishPoseWhenReady(homePose);
-        showToast("🤖 Robot spawned at home — use 🎯 FIX ROBOT POSITION if needed", "info");
-      }
+      _fetchLatestRobotPose(true);
+      if (typeof hideLoadingOverlay === "function") hideLoadingOverlay();
 
       if (typeof redrawOverlay === "function") redrawOverlay();
       if (typeof centerOnRobot === "function") setTimeout(centerOnRobot, 50);
@@ -499,12 +584,7 @@ function _onMapPointerUp(e) {
     laserLayer.visible = true;
     poseHasBeenSet = true;
 
-    /* Cancel any pending startup auto-publish (prevents it from
-       overwriting this manual pose once AMCL becomes ready) */
-    _posePublishToken++;
 
-    /* Save this pose — used on refresh so we never auto-publish (0,0,0) */
-    _saveLastPose(poseStart.x, poseStart.y, yaw);
 
     if (typeof updateRobotPosHUD === "function") updateRobotPosHUD(poseStart.x, poseStart.y);
     if (typeof centerOnRobot === "function") centerOnRobot();
